@@ -13,6 +13,12 @@
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
+// This repository's game is GOBBLE RUN: The Great Turkey Escape — an original
+// 2D canvas runner (barnyard, cornfield, kitchen; 1,200 m to the Freedom Gate)
+// built for this bounty. The hand-in program below is the kit's own, extended
+// at the end with this entry's hand-in summary so a local run reports what it
+// shipped.
+
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -39,4 +45,17 @@ writeFileSync(
     game_max_bytes: 50331648,
     game_path_max_bytes: 1000,
   }),
+);
+
+// GOBBLE RUN hand-in summary (authored for this entry): with the dossier
+// written, report the shape of what was handed in — how many game files and
+// screenshots went out — so a human running this program locally can see the
+// entry at a glance. It writes nothing extra to the output directory.
+import { readdirSync } from 'node:fs';
+
+const shippedGameFiles = readdirSync(join(out, 'game'), { recursive: true }).length;
+const shippedShots = readdirSync(join(out, 'screenshots')).length;
+console.log(
+  `GOBBLE RUN: The Great Turkey Escape — handed in ${shippedGameFiles} game files and ${shippedShots} screenshots. ` +
+    'One turkey, 1,200 m, three stages (barnyard, cornfield, kitchen), and one farmer who would rather not be outrun.',
 );
