@@ -1,10 +1,14 @@
-// The screenshot poses behind ?shot=title|barnyard|kitchen|escaped. Each one composes
-// a real world state — real entities, real HUD numbers, the game's own draw code —
-// frozen at a moment that shows the game at its most complete, and returns the screen
-// to draw over it. Same pose, same frame, every time.
+// The screenshot poses behind ?shot=title|fork|barnyard|kitchen|ledger. Each one
+// composes a real world state — real entities, real HUD numbers, the game's own
+// draw code — frozen at a moment that shows the game at its most complete, and
+// returns the screen to draw over it. Same pose, same frame, every time.
+//
+// The submitted set: fork is the cover (the decision system mid-drama in the
+// kitchen), barnyard and kitchen are the run itself, and ledger is the SYSTEM
+// screen — the career record and the roster, not a fourth action frame.
 
-import { GOAL_METRES, PX_PER_METRE, TURKEY } from './config.js';
-import { SCREEN_ESCAPED, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
+import { FORKS, GOAL_METRES, PX_PER_METRE, TURKEY } from './config.js';
+import { SCREEN_ESCAPED, SCREEN_LEDGER, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
 
 /** Place an obstacle of `kind` at a screen x in the composed scene. */
 function place(state, kind, screenX, phase = 0) {
@@ -17,12 +21,13 @@ function place(state, kind, screenX, phase = 0) {
   return ent;
 }
 
-/** Place a corn pickup at a screen x and altitude. */
-function placeCorn(state, screenX, alt, golden = false) {
+/** Place a pickup of a kind at a screen x and altitude. */
+function placePickup(state, kind, screenX, alt) {
   const p = state.pickups.find((o) => !o.active);
   if (!p) return;
   p.active = true;
-  p.golden = golden;
+  p.kind = kind;
+  p.golden = kind === 'golden';
   p.x = state.worldX + screenX;
   p.alt = alt;
 }
@@ -33,6 +38,58 @@ function setFarmer(state, meter) {
   state.farmer.x = TURKEY.x - 60 - (1 - meter) * 430;
   state.farmer.searching = false;
   state.farmer.spottedFlash = 0;
+}
+
+/** A thrown knife, frozen mid-spin at a screen position. */
+function placeKnife(state, screenX, y, rot) {
+  const knife = state.knives.find((k) => !k.active);
+  if (!knife) return;
+  knife.active = true;
+  knife.x = state.worldX + screenX;
+  knife.y = y;
+  knife.vx = 0;
+  knife.rot = rot;
+}
+
+/** The ledger a four-escape turkey would own by now. */
+function sampleLedger() {
+  return { runs: 9, escapes: 4, lifetimeMetres: 8640, lifetimeCorn: 132, best: 2310, skin: 'blaze' };
+}
+
+/**
+ * THE COVER — the pantry fork, mid-kitchen, everything on the table at once:
+ * the two priced cards, the draining choice clock, Hollis close enough to
+ * read, a knife in the air, the oven flaming, and the dinner clock at 1:12.
+ */
+function poseFork(world) {
+  const state = world.state;
+  state.worldX = FORKS[2].at * PX_PER_METRE;
+  state.distance = FORKS[2].at;
+  state.stageIndex = 2;
+  state.corn = 7;
+  state.goldenCorn = 1;
+  state.score = FORKS[2].at + 7 * 50 + 100;
+  state.hearts = 2;
+  state.forksTaken = 2;
+  state.nextFork = 2;
+  state.choice = { fork: FORKS[2], t: 4.3 };
+  state.dinnerT = 72;
+  state.bannerT = 0;
+  state.time = 8.4;
+  state.barkText = 'Which way, bird?';
+  state.barkT = 2.4;
+  place(state, 'table', 120);
+  place(state, 'oven', 900, 0.62);
+  place(state, 'pot', 1080, 1.3);
+  placePickup(state, 'corn', 700, 6);
+  const t = state.turkey;
+  t.alt = 0;
+  t.grounded = true;
+  t.ducking = true;
+  t.runPhase = 3.6;
+  placeKnife(state, 560, 44, 0.45);
+  setFarmer(state, 0.86);
+  return { screen: SCREEN_PLAY, best: 2310, ledger: sampleLedger(), skinId: 'classic' };
 }
 
 /** Stage 1, mid-run: the turkey mid-jump over a fence, the farmer close behind. */
@@ -46,21 +103,22 @@ function poseBarnyard(world) {
   state.hearts = 3;
   state.bannerT = 0;
   state.time = 4.2;
+  state.dinnerT = 218;
   place(state, 'haystack', -30);
   place(state, 'fence', 336);
   place(state, 'mud', 660);
   place(state, 'hayBale', 1010);
   place(state, 'fence', 1180);
-  placeCorn(state, 520, 108);
-  placeCorn(state, 574, 118);
-  placeCorn(state, 830, 6);
+  placePickup(state, 'corn', 520, 108);
+  placePickup(state, 'corn', 574, 118);
+  placePickup(state, 'corn', 830, 6);
   const t = state.turkey;
   t.alt = 104;
   t.vy = 240;
   t.grounded = false;
   t.runPhase = 2.4;
   setFarmer(state, 0.78);
-  return SCREEN_PLAY;
+  return { screen: SCREEN_PLAY, best: 2310, ledger: sampleLedger(), skinId: 'classic' };
 }
 
 /** Stage 3: sliding under a kitchen table, a thrown knife overhead, the oven flaming. */
@@ -74,30 +132,33 @@ function poseKitchen(world) {
   state.hearts = 2;
   state.bannerT = 0;
   state.time = 7.7;
+  state.dinnerT = 96;
+  state.barkText = 'Mind the oven, it is preheated!';
+  state.barkT = 2.4;
   place(state, 'table', 196);
   place(state, 'oven', 742, 0.62);
   place(state, 'pot', 1010, 1.3);
-  place(state, 'cornRow', 1150);
-  placeCorn(state, 620, 6);
-  placeCorn(state, 672, 6);
+  place(state, 'pumpkin', 1150);
+  placePickup(state, 'pie', 620, 6);
+  placePickup(state, 'corn', 672, 6);
   const t = state.turkey;
   t.alt = 0;
   t.grounded = true;
   t.ducking = true;
   t.runPhase = 3.6;
-  const knife = state.knives.find((k) => !k.active);
-  if (knife) {
-    knife.active = true;
-    knife.x = state.worldX + 505;
-    knife.y = 44;
-    knife.vx = 0;
-    knife.rot = 0.45;
-  }
+  placeKnife(state, 505, 44, 0.45);
   setFarmer(state, 0.86);
-  return SCREEN_PLAY;
+  return { screen: SCREEN_PLAY, best: 2310, ledger: sampleLedger(), skinId: 'classic' };
 }
 
-/** The end of a successful run: through the Freedom Gate, confetti in the air. */
+/** The SYSTEM screen: the Season Ledger of a turkey with four escapes. */
+function poseLedger(world) {
+  const state = world.state;
+  state.time = 5.2;
+  return { screen: SCREEN_LEDGER, best: 2310, ledger: sampleLedger(), skinId: 'blaze' };
+}
+
+/** The end of a successful run, kept from V1: through the gate, confetti flying. */
 function poseEscaped(world) {
   const state = world.state;
   state.worldX = GOAL_METRES * PX_PER_METRE - 330;
@@ -128,15 +189,17 @@ function poseEscaped(world) {
     p.drag = 1;
     placed += 1;
   }
-  return SCREEN_ESCAPED;
+  return { screen: SCREEN_ESCAPED, best: 2310, ledger: sampleLedger(), skinId: 'classic' };
 }
 
 /** Set `world` to the named pose and return the screen to draw over it. */
 export function stageShot(name, world) {
   world.reset();
-  if (name === 'barnyard') return { screen: poseBarnyard(world), best: 0 };
-  if (name === 'kitchen') return { screen: poseKitchen(world), best: 0 };
-  if (name === 'escaped') return { screen: poseEscaped(world), best: 0 };
+  if (name === 'fork') return poseFork(world);
+  if (name === 'barnyard') return poseBarnyard(world);
+  if (name === 'kitchen') return poseKitchen(world);
+  if (name === 'ledger') return poseLedger(world);
+  if (name === 'escaped') return poseEscaped(world);
   world.state.time = 3.1;
-  return { screen: SCREEN_TITLE, best: 2480 };
+  return { screen: SCREEN_TITLE, best: 2480, ledger: sampleLedger(), skinId: 'classic' };
 }

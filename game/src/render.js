@@ -2,12 +2,16 @@
 // farmer, the turkey, obstacles and cover, particles, the tape-style HUD, and the
 // title / pause / caught / escaped screens. It reads state, never changes it.
 
-import { FIELD, GOAL_METRES, GROUND_Y, PALETTE, QUALITY_PRESETS, STAGES, TURKEY } from './config.js';
+import {
+  FARMER_NAME, FIELD, GOAL_METRES, GROUND_Y, PALETTE, QUALITY_PRESETS, SKINS, STAGES,
+  TURKEY, gradeFor,
+} from './config.js';
 import { OBSTACLES, ovenDoorOpen } from './obstacles.js';
+import { skinUnlocked } from './ledger.js';
 import {
   drawBarrel, drawCorn, drawCornRow, drawFarmer, drawFence, drawFreedomGate, drawHayBale,
-  drawHaystack, drawHeart, drawHangingPot, drawKnife, drawMud, drawOven, drawPlatter,
-  drawScarecrow, drawTable, drawTurkey, roundRect,
+  drawHaystack, drawHeart, drawHangingPot, drawKnife, drawMud, drawOven, drawPie,
+  drawPlatter, drawPumpkin, drawScarecrow, drawTable, drawTurkey, roundRect,
 } from './sprites.js';
 
 export const SCREEN_TITLE = 'title';
@@ -15,6 +19,7 @@ export const SCREEN_PLAY = 'play';
 export const SCREEN_PAUSED = 'paused';
 export const SCREEN_CAUGHT = 'caught';
 export const SCREEN_ESCAPED = 'escaped';
+export const SCREEN_LEDGER = 'ledger';
 
 /** Deterministic 0..1 hash of an integer, for placing background decoration. */
 function hash(n) {
@@ -26,6 +31,12 @@ export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
   let view = { scale: 1, ox: 0, oy: 0, w: 0, h: 0 };
   let quality = QUALITY_PRESETS.high;
+  /** The turkey's current paint job, chosen on the title screen from the ledger. */
+  let currentSkin = SKINS[0];
+
+  function setSkin(skin) {
+    currentSkin = skin || SKINS[0];
+  }
 
   /** Fit the canvas to its element, capping the pixel ratio by the quality preset. */
   function resize() {
@@ -223,6 +234,7 @@ export function createRenderer(canvas) {
       case 'cornRow': drawCornRow(ctx, x, GROUND_Y, def.w, def.h, state.time * 1.6); break;
       case 'scarecrow': drawScarecrow(ctx, x, GROUND_Y, def.w, def.h); break;
       case 'barrel': drawBarrel(ctx, x, GROUND_Y, def.w, (state.worldX - ent.x) * 0.02 + ent.phase); break;
+      case 'pumpkin': drawPumpkin(ctx, x, GROUND_Y, def.w, def.h); break;
       case 'oven': drawOven(ctx, x, GROUND_Y, def.w, def.h, ovenDoorOpen(ent.phase), state.time); break;
       case 'table': drawTable(ctx, x, GROUND_Y, def.w, def.h); break;
       case 'pot': drawHangingPot(ctx, x, GROUND_Y, def.w, state.time * 2 + ent.phase); break;
@@ -245,7 +257,8 @@ export function createRenderer(canvas) {
     for (const ent of state.obstacles) if (ent.active && ent.kind === 'mud') drawObstacle(ent, state);
     for (const p of state.pickups) {
       if (!p.active) continue;
-      drawCorn(ctx, p.x - state.worldX, GROUND_Y - p.alt, p.golden, state.time);
+      if (p.kind === 'pie') drawPie(ctx, p.x - state.worldX, GROUND_Y - p.alt, state.time);
+      else drawCorn(ctx, p.x - state.worldX, GROUND_Y - p.alt, p.golden, state.time);
     }
     // Solid obstacles, then the farmer, then knives, then the turkey.
     for (const ent of state.obstacles) {
@@ -279,6 +292,8 @@ export function createRenderer(canvas) {
         ducking: t.ducking,
         airborne: !t.grounded,
         squash,
+        skin: currentSkin,
+        feathers: 2 + state.hearts, // the fan is the health bar: plucked per hit
       });
     }
     for (const ent of state.obstacles) {
@@ -339,7 +354,7 @@ export function createRenderer(canvas) {
     ctx.textAlign = 'left';
     ctx.font = 'bold 15px system-ui, sans-serif';
     ctx.fillStyle = PALETTE.tapeText;
-    ctx.fillText(state.turkey.hidden ? 'FARMER — LOST YOU!' : 'FARMER', 34, 658);
+    ctx.fillText(state.turkey.hidden ? `${FARMER_NAME} — LOST YOU!` : FARMER_NAME, 34, 658);
     ctx.fillStyle = 'rgba(255,233,189,0.22)';
     roundRect(ctx, 34, 668, 356, 18, 9);
     ctx.fill();
@@ -353,8 +368,33 @@ export function createRenderer(canvas) {
     ctx.save();
     ctx.translate(408, 690);
     ctx.scale(0.34, 0.34);
-    drawTurkey(ctx, 0, 12, { runPhase: 0, ducking: false, airborne: false, squash: 1 });
+    drawTurkey(ctx, 0, 12, { runPhase: 0, ducking: false, airborne: false, squash: 1, skin: currentSkin });
     ctx.restore();
+    // The dinner clock, under the hearts: the stake, ticking in plain sight.
+    tape(1044, 82, 218, 42);
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 19px system-ui, sans-serif';
+    if (state.guestsArrived) {
+      ctx.fillStyle = PALETTE.red;
+      ctx.fillText('GUESTS ARE HERE!', 1153, 104);
+    } else {
+      const left = Math.max(0, Math.ceil(state.dinnerT));
+      const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+      ctx.fillStyle = left <= 30 ? PALETTE.red : PALETTE.tapeText;
+      ctx.fillText(`DINNER IN ${clock}`, 1153, 104);
+    }
+    // Hollis's bark strip: his latest shout, over the meter, fading as it ages.
+    if (state.barkT > 0 && state.barkText) {
+      ctx.globalAlpha = Math.min(1, state.barkT / 0.5);
+      tape(18, 588, 600, 42);
+      ctx.textAlign = 'left';
+      ctx.font = 'bold 18px system-ui, sans-serif';
+      ctx.fillStyle = PALETTE.gold;
+      ctx.fillText(`${FARMER_NAME}:`, 34, 610);
+      ctx.fillStyle = PALETTE.tapeText;
+      ctx.fillText(`"${state.barkText}"`, 128, 610);
+      ctx.globalAlpha = 1;
+    }
     // Golden burst notice.
     if (state.turkey.goldenT > 0) {
       ctx.textAlign = 'center';
@@ -384,6 +424,83 @@ export function createRenderer(canvas) {
     }
   }
 
+  /**
+   * The fork: the run frozen, two signposted routes, both prices printed in
+   * full, and a clock bar draining. Left is always the shortcut, right the
+   * safe road — the turkey answers with ◀ ▶, 1/2, or a tap on a card.
+   */
+  function drawChoice(state) {
+    const choice = state.choice;
+    if (!choice) return;
+    ctx.fillStyle = 'rgba(30,16,6,0.38)';
+    ctx.fillRect(0, 0, FIELD.width, FIELD.height);
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    tape(370, 108, 540, 66);
+    ctx.fillStyle = PALETTE.gold;
+    ctx.font = 'bold 34px system-ui, sans-serif';
+    ctx.fillText(choice.fork.name, 640, 142);
+    // The choice clock.
+    ctx.fillStyle = 'rgba(255,233,189,0.25)';
+    roundRect(ctx, 440, 188, 400, 12, 6);
+    ctx.fill();
+    ctx.fillStyle = choice.t < 2 ? PALETTE.red : PALETTE.gold;
+    roundRect(ctx, 440, 188, Math.max(12, 400 * (choice.t / 6)), 12, 6);
+    ctx.fill();
+    drawChoiceCard(120, choice.fork.left, '◀  1', '#c33d21');
+    drawChoiceCard(700, choice.fork.right, '2  ▶', '#7fae4e');
+    ctx.fillStyle = PALETTE.cream;
+    ctx.font = 'bold 19px system-ui, sans-serif';
+    ctx.fillText('Pick a side — run out of time and you take the safe road, plain.', 640, 500);
+  }
+
+  function drawChoiceCard(x, option, keyHint, accent) {
+    const y = 224;
+    const w = 460;
+    const h = 240;
+    ctx.fillStyle = 'rgba(46,26,12,0.94)';
+    roundRect(ctx, x, y, w, h, 16);
+    ctx.fill();
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = 4;
+    roundRect(ctx, x, y, w, h, 16);
+    ctx.stroke();
+    ctx.textAlign = 'center';
+    ctx.fillStyle = accent;
+    ctx.font = 'bold 25px system-ui, sans-serif';
+    ctx.fillText(keyHint, x + w / 2, y + 36);
+    ctx.fillStyle = PALETTE.cream;
+    ctx.font = 'bold 31px system-ui, sans-serif';
+    ctx.fillText(option.label, x + w / 2, y + 82);
+    ctx.font = 'bold 20px system-ui, sans-serif';
+    ctx.fillStyle = PALETTE.tapeText;
+    option.price.split('·').forEach((part, i) => {
+      ctx.fillText(part.trim(), x + w / 2, y + 126 + i * 29);
+    });
+    ctx.fillStyle = PALETTE.gold;
+    ctx.font = 'bold 17px system-ui, sans-serif';
+    ctx.fillText('TAP THIS CARD', x + w / 2, y + h - 22);
+  }
+
+  /** A rotated grade stamp, the debrief's seal: S/A/B/C/D by score. */
+  function drawGradeStamp(cx, cy, grade) {
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(-0.16);
+    ctx.strokeStyle = PALETTE.red;
+    ctx.lineWidth = 4;
+    roundRect(ctx, -52, -38, 104, 76, 8);
+    ctx.stroke();
+    ctx.fillStyle = PALETTE.red;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 13px system-ui, sans-serif';
+    ctx.fillText('GRADE', 0, -20);
+    ctx.font = 'bold 40px system-ui, sans-serif';
+    ctx.fillText(grade, 0, 12);
+    ctx.restore();
+  }
+
   // --- screens ---------------------------------------------------------------------
 
   function panel(w, h) {
@@ -402,14 +519,17 @@ export function createRenderer(canvas) {
   function statsLines(state, best) {
     const lines = [
       `Distance  ${Math.floor(state.distance)} m`,
-      `Corn  ${state.corn}`,
-      `Score  ${state.score}`,
-      `Best  ${Math.max(best, state.score)}`,
+      `Corn  ${state.corn}${state.pies > 0 ? `  ·  Pie slices  ${state.pies}` : ''}`,
+      `Forks chosen  ${state.forksTaken} / 3`,
     ];
-    ctx.font = 'bold 25px system-ui, sans-serif';
+    if (state.over === 'escaped' && state.timeBonus > 0) {
+      lines.push(`Beat the dinner clock  +${state.timeBonus}`);
+    }
+    lines.push(`Score  ${state.score}`, `Best  ${Math.max(best, state.score)}`);
+    ctx.font = 'bold 24px system-ui, sans-serif';
     ctx.fillStyle = PALETTE.tapeText;
     ctx.textAlign = 'center';
-    lines.forEach((line, i) => ctx.fillText(line, 640, 434 + i * 33));
+    lines.forEach((line, i) => ctx.fillText(line, 640, 420 + i * 31));
   }
 
   function drawTitle(state, info) {
@@ -421,9 +541,12 @@ export function createRenderer(canvas) {
     drawFence(ctx, 880, GROUND_Y, 300, 120);
     drawFarmer(ctx, 1010, GROUND_Y - 6, { runPhase: 0, searching: true, reach: 0.1 });
     ctx.save();
-    ctx.translate(330, GROUND_Y - 100);
-    ctx.scale(2.5, 2.5);
-    drawTurkey(ctx, 0, 40, { runPhase: state.time * 9, ducking: false, airborne: false, squash: 1 });
+    ctx.translate(180, GROUND_Y - 72);
+    ctx.scale(1.9, 1.9);
+    drawTurkey(ctx, 0, 40, {
+      runPhase: state.time * 9, ducking: false, airborne: false, squash: 1,
+      skin: info.skin, feathers: 5,
+    });
     ctx.restore();
     // Title block.
     ctx.textAlign = 'center';
@@ -456,12 +579,26 @@ export function createRenderer(canvas) {
     ctx.fillStyle = PALETTE.ink;
     ctx.font = 'bold 20px system-ui, sans-serif';
     ctx.fillText('SPACE jump · again mid-air to flap · ↓ duck, slide & hide in hay and corn', 640, 356);
-    ctx.fillText('Reach the Freedom Gate at 1,200 m — do not let the FARMER bar fill!', 640, 386);
+    ctx.fillText(`Reach the Freedom Gate at 1,200 m — do not let the ${FARMER_NAME} bar fill!`, 640, 386);
+    // The feature manifest and the roster, on one tape panel: the title's scenery
+    // scrolls, so anything that must be read sits on the panel, not on the art.
+    tape(350, 398, 580, 174);
+    ctx.fillStyle = PALETTE.tapeText;
+    ctx.font = 'bold 18px system-ui, sans-serif';
+    ctx.fillText('3 stages · 3 priced forks · 4 turkeys to earn · dinner at six, sharp', 640, 426);
     if (info.best > 0) {
-      ctx.fillStyle = '#6f4520';
-      ctx.font = 'bold 22px system-ui, sans-serif';
-      ctx.fillText(`Best score: ${info.best}`, 640, 424);
+      ctx.fillStyle = PALETTE.gold;
+      ctx.font = 'bold 21px system-ui, sans-serif';
+      ctx.fillText(`Best score: ${info.best}`, 640, 454);
     }
+    // The roster row: ◀ ▶ (or A / D) cycles the turkeys the ledger has earned.
+    ctx.fillStyle = PALETTE.cream;
+    ctx.font = 'bold 23px system-ui, sans-serif';
+    ctx.fillText(`◀  TURKEY: ${info.skin.name}  ▶`, 640, 494);
+    ctx.fillStyle = PALETTE.tapeText;
+    ctx.font = 'bold 17px system-ui, sans-serif';
+    ctx.fillText(info.skinNote, 640, 522);
+    ctx.fillText(`L — SEASON LEDGER · ${info.ledger.escapes} escapes on record`, 640, 550);
     // Settings row: graphics preset boxes and the sound state.
     ctx.font = 'bold 18px system-ui, sans-serif';
     ctx.fillStyle = PALETTE.ink;
@@ -482,6 +619,70 @@ export function createRenderer(canvas) {
     ctx.textAlign = 'center';
   }
 
+  /**
+   * The Season Ledger: the career record as a screen — lifetime totals, the
+   * best score under its grade stamp, and the roster with every bird's price
+   * of admission printed next to it. This is the system's own portrait.
+   */
+  function drawLedger(state, info) {
+    drawSky(state);
+    drawBarnyardBack({ ...state, worldX: state.time * 60 });
+    drawGround({ ...state, worldX: state.time * 60 });
+    const ledger = info.ledger;
+    const { x, y } = panel(880, 540);
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = PALETTE.gold;
+    ctx.font = 'bold 40px system-ui, sans-serif';
+    ctx.fillText('SEASON LEDGER', 640, y + 52);
+    drawGradeStamp(x + 880 - 84, y + 62, gradeFor(ledger.best));
+    const rows = [
+      ['Runs on record', String(ledger.runs)],
+      ['Escapes', String(ledger.escapes)],
+      ['Lifetime distance', `${ledger.lifetimeMetres} m`],
+      ['Lifetime corn', String(ledger.lifetimeCorn)],
+      ['Best score', String(ledger.best)],
+    ];
+    ctx.font = 'bold 23px system-ui, sans-serif';
+    rows.forEach(([label, value], i) => {
+      const ry = y + 116 + i * 34;
+      ctx.textAlign = 'left';
+      ctx.fillStyle = PALETTE.tapeText;
+      ctx.fillText(label, x + 70, ry);
+      ctx.textAlign = 'right';
+      ctx.fillStyle = PALETTE.gold;
+      ctx.fillText(value, x + 560, ry);
+    });
+    ctx.textAlign = 'center';
+    ctx.fillStyle = PALETTE.gold;
+    ctx.font = 'bold 24px system-ui, sans-serif';
+    ctx.fillText('THE ROSTER — earned, never bought', 640, y + 316);
+    SKINS.forEach((skin, i) => {
+      const ry = y + 356 + i * 40;
+      const unlocked = skinUnlocked(skin, ledger);
+      const inUse = ledger.skin === skin.id;
+      ctx.save();
+      ctx.translate(x + 96, ry + 16);
+      ctx.scale(0.62, 0.62);
+      drawTurkey(ctx, 0, 14, {
+        runPhase: 0, ducking: false, airborne: false, squash: 1, skin, feathers: 5,
+      });
+      ctx.restore();
+      ctx.textAlign = 'left';
+      ctx.font = 'bold 21px system-ui, sans-serif';
+      ctx.fillStyle = unlocked ? PALETTE.tapeText : 'rgba(255,233,189,0.45)';
+      ctx.fillText(skin.name, x + 150, ry + 14);
+      ctx.textAlign = 'right';
+      ctx.font = 'bold 18px system-ui, sans-serif';
+      ctx.fillStyle = inUse ? '#7fae4e' : PALETTE.gold;
+      ctx.fillText(inUse ? 'IN USE' : unlocked ? 'READY' : `LOCKED — ${skin.unlock}`, x + 810, ry + 14);
+    });
+    ctx.textAlign = 'center';
+    ctx.fillStyle = PALETTE.tapeText;
+    ctx.font = 'bold 18px system-ui, sans-serif';
+    ctx.fillText('L or SPACE — back to the title · the ledger never lies', 640, y + 540 - 26);
+  }
+
   function drawEnd(state, info, escaped) {
     drawWorld(state);
     ctx.fillStyle = 'rgba(30,16,6,0.45)';
@@ -499,7 +700,10 @@ export function createRenderer(canvas) {
       ctx.save();
       ctx.translate(640, y + 196);
       ctx.scale(1.5, 1.5);
-      drawTurkey(ctx, 0, 30, { runPhase: state.time * 10, ducking: false, airborne: false, squash: 1 });
+      drawTurkey(ctx, 0, 30, {
+        runPhase: state.time * 10, ducking: false, airborne: false, squash: 1,
+        skin: currentSkin, feathers: 2 + state.hearts,
+      });
       ctx.restore();
     } else {
       ctx.fillStyle = PALETTE.red;
@@ -510,6 +714,7 @@ export function createRenderer(canvas) {
       ctx.fillText('The farmer got his dinner.', 640, y + 112);
       drawPlatter(ctx, 640, y + 208, 190);
     }
+    drawGradeStamp(872, y + 58, gradeFor(state.score));
     statsLines(state, info.best);
     const pulse = 0.72 + Math.sin(state.time * 4) * 0.28;
     ctx.globalAlpha = pulse;
@@ -534,6 +739,8 @@ export function createRenderer(canvas) {
     }
     if (screen === SCREEN_TITLE) {
       drawTitle(state, info);
+    } else if (screen === SCREEN_LEDGER) {
+      drawLedger(state, info);
     } else if (screen === SCREEN_CAUGHT) {
       drawEnd(state, info, false);
     } else if (screen === SCREEN_ESCAPED) {
@@ -541,6 +748,7 @@ export function createRenderer(canvas) {
     } else {
       drawWorld(state);
       drawHud(state);
+      if (state.choice) drawChoice(state);
       if (screen === SCREEN_PAUSED) {
         ctx.fillStyle = 'rgba(30,16,6,0.5)';
         ctx.fillRect(0, 0, FIELD.width, FIELD.height);
@@ -558,5 +766,5 @@ export function createRenderer(canvas) {
   }
 
   resize();
-  return { draw, resize, setQuality };
+  return { draw, resize, setQuality, setSkin };
 }

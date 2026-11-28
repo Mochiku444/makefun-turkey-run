@@ -13,11 +13,16 @@
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-// This repository's game is GOBBLE RUN: The Great Turkey Escape — an original
-// 2D canvas runner (barnyard, cornfield, kitchen; 1,200 m to the Freedom Gate)
-// built for this bounty. The hand-in program below is the kit's own, extended
-// at the end with this entry's hand-in summary so a local run reports what it
-// shipped.
+// This repository's game is GOBBLE RUN: The Great Turkey Escape — the second
+// build of our original 2D canvas runner. A turkey auto-runs 1,200 m through
+// the barnyard, the cornfield and the farmhouse kitchen while Farmer Hollis
+// chases, throws, searches and shouts — and three times per run the track
+// forks: the run stops, two routes are offered, and both prices are printed
+// on the card (the shortcut skips metres at a cost; the safe road pays a
+// kindness). A dinner clock ticks down to the Hendersons' arrival, every run
+// is written into a persistent Season Ledger, and the ledger earns a roster
+// of four turkey skins. The hand-in program below is the kit's own, extended
+// at the end with this build's manifest so a local run reports what shipped.
 
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -47,15 +52,22 @@ writeFileSync(
   }),
 );
 
-// GOBBLE RUN hand-in summary (authored for this entry): with the dossier
-// written, report the shape of what was handed in — how many game files and
-// screenshots went out — so a human running this program locally can see the
-// entry at a glance. It writes nothing extra to the output directory.
+// GOBBLE RUN V2 hand-in manifest (authored for this build): with the dossier
+// written, walk what was actually shipped — the game modules by name and the
+// screenshots by name — and print the build's feature manifest against them,
+// so a human running this program locally can see the entry at a glance. It
+// writes nothing extra to the output directory.
 import { readdirSync } from 'node:fs';
 
-const shippedGameFiles = readdirSync(join(out, 'game'), { recursive: true }).length;
-const shippedShots = readdirSync(join(out, 'screenshots')).length;
+const shippedModules = readdirSync(join(out, 'game', 'src'))
+  .filter((name) => name.endsWith('.js'))
+  .sort();
+const shippedShots = readdirSync(join(out, 'screenshots')).sort();
 console.log(
-  `GOBBLE RUN: The Great Turkey Escape — handed in ${shippedGameFiles} game files and ${shippedShots} screenshots. ` +
-    'One turkey, 1,200 m, three stages (barnyard, cornfield, kitchen), and one farmer who would rather not be outrun.',
+  `GOBBLE RUN: The Great Turkey Escape (V2) — handed in ${shippedModules.length} game modules ` +
+    `(${shippedModules.join(', ')}) and ${shippedShots.length} screenshots (${shippedShots.join(', ')}).`,
+);
+console.log(
+  'Manifest: 3 stages (barnyard, cornfield, kitchen) · 3 priced fork decisions · 11 obstacle kinds · ' +
+    '4 turkey skins earned in a persistent Season Ledger · 1 named farmer (Hollis) · 1 dinner clock · 1,200 m to the Freedom Gate.',
 );

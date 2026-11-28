@@ -3,7 +3,10 @@
 // It knows nothing about drawing or sound: step() returns event bits and main.js
 // turns them into noise and announcements.
 
-import { FARMER, FIELD, GOAL_METRES, PX_PER_METRE, RUN, SCORE, STAGES, START_HEARTS, TURKEY } from './config.js';
+import {
+  BARKS, CHOICE_SECONDS, DINNER, FARMER, FIELD, FORKS, FORK_EFFECTS, GOAL_METRES,
+  PX_PER_METRE, RUN, SCORE, STAGES, START_HEARTS, TURKEY,
+} from './config.js';
 import { OBSTACLES, chooseKind, choosePickup, spawnGap } from './obstacles.js';
 import { EVENT_KNIFE, EVENT_SPOTTED, createFarmer, stepFarmer } from './farmer.js';
 
@@ -17,6 +20,9 @@ export const EV_SPOTTED = 64;
 export const EV_STAGE = 128;
 export const EV_OVER = 256;
 export const EV_SPLASH = 512;
+export const EV_FORK = 1024;
+export const EV_CHOOSE = 2048;
+export const EV_PIE = 4096;
 
 const MAX_OBSTACLES = 42;
 const MAX_PICKUPS = 24;
@@ -43,7 +49,22 @@ export function createWorld(nextRandom) {
     score: 0,
     corn: 0,
     goldenCorn: 0,
+    pies: 0,
     hearts: START_HEARTS,
+    // The forks: how many decisions are behind the turkey, which one is next,
+    // and the open choice itself ({ fork, t }) while the run waits for an answer.
+    forksTaken: 0,
+    nextFork: 0,
+    choice: null,
+    // Side effects bought at forks, ticking down.
+    wetT: 0,
+    pantryT: 0,
+    // The dinner clock and Hollis's voice.
+    dinnerT: DINNER.seconds,
+    guestsArrived: false,
+    timeBonus: 0,
+    barkT: 0,
+    barkText: '',
     stageIndex: 0,
     bannerT: 0,
     shakeT: 0,
@@ -57,7 +78,7 @@ export function createWorld(nextRandom) {
     },
     farmer: createFarmer(),
     obstacles: makePool(MAX_OBSTACLES, () => ({ active: false, kind: '', x: 0, phase: 0 })),
-    pickups: makePool(MAX_PICKUPS, () => ({ active: false, golden: false, x: 0, alt: 0 })),
+    pickups: makePool(MAX_PICKUPS, () => ({ active: false, golden: false, kind: 'corn', x: 0, alt: 0 })),
     knives: makePool(MAX_KNIVES, () => ({ active: false, x: 0, y: 0, vx: 0, rot: 0 })),
     particles: makePool(MAX_PARTICLES, () => ({ active: false, x: 0, y: 0, vx: 0, vy: 0, life: 0, maxLife: 1, size: 3, color: '#fff', grav: 0, drag: 1 })),
     nextSpawnX: 760,
@@ -71,7 +92,18 @@ export function createWorld(nextRandom) {
     state.score = 0;
     state.corn = 0;
     state.goldenCorn = 0;
+    state.pies = 0;
     state.hearts = START_HEARTS;
+    state.forksTaken = 0;
+    state.nextFork = 0;
+    state.choice = null;
+    state.wetT = 0;
+    state.pantryT = 0;
+    state.dinnerT = DINNER.seconds;
+    state.guestsArrived = false;
+    state.timeBonus = 0;
+    state.barkT = 0;
+    state.barkText = '';
     state.stageIndex = 0;
     state.bannerT = 2.2;
     state.bannerText = STAGES[0].name;
@@ -109,6 +141,28 @@ export function createWorld(nextRandom) {
     }
   }
 
+  /** Hollis says something: the bark strip shows it for a few seconds. */
+  function bark(text) {
+    state.barkText = text;
+    state.barkT = 2.6;
+  }
+
+  /** A random line from one of Hollis's bark tables. */
+  function barkFrom(table) {
+    bark(table[Math.floor(nextRandom() * table.length)]);
+  }
+
+  /** Place one pickup of a kind at a world x and altitude. */
+  function placePickup(kind, x, alt) {
+    const p = freeOf(state.pickups);
+    if (!p) return;
+    p.active = true;
+    p.kind = kind;
+    p.golden = kind === 'golden';
+    p.x = x;
+    p.alt = alt;
+  }
+
   function spawnObstacle() {
     const kind = chooseKind(nextRandom, state.stageIndex);
     const ent = freeOf(state.obstacles);
@@ -118,22 +172,57 @@ export function createWorld(nextRandom) {
       ent.x = state.nextSpawnX;
       ent.phase = nextRandom() * 6;
     }
-    // Pickups ride the gap after the obstacle: a short arc of corn, rarely golden.
-    const pickup = choosePickup(nextRandom);
+    // Pickups ride the gap after the obstacle: a short arc of corn, rarely a
+    // golden cob, and in the kitchen a rare slice of heart-restoring pie.
+    const pickup = choosePickup(nextRandom, state.stageIndex);
     if (pickup) {
-      const golden = pickup === 'golden';
-      const count = golden ? 1 : 3;
+      const count = pickup === 'corn' ? 3 : 1;
       const alt = nextRandom() < 0.5 ? 6 : 96;
       for (let i = 0; i < count; i += 1) {
-        const p = freeOf(state.pickups);
-        if (!p) break;
-        p.active = true;
-        p.golden = golden;
-        p.x = state.nextSpawnX + OBSTACLES[kind].w + 90 + i * 52;
-        p.alt = alt + (i === 1 ? 22 : 0);
+        placePickup(pickup, state.nextSpawnX + OBSTACLES[kind].w + 90 + i * 52, alt + (i === 1 ? 22 : 0));
       }
     }
     state.nextSpawnX += OBSTACLES[kind].w + spawnGap(nextRandom, state.stageIndex);
+  }
+
+  /**
+   * Answer the open fork. `side` is 'left' (the shortcut) or 'right' (the safe
+   * road); `hesitated` is a timeout answer — the safe road, but its kindness is
+   * forfeited: no bonus, no meter relief. Prices are exactly the card's prices.
+   */
+  function choose(side, hesitated = false) {
+    if (!state.choice) return 0;
+    const fork = state.choice.fork;
+    const option = side === 'left' ? fork.left : fork.right;
+    state.choice = null;
+    state.forksTaken += 1;
+    state.nextFork += 1;
+    let events = EV_CHOOSE;
+    if (option.skip > 0) {
+      // The shortcut: the whole world jumps forward by the skipped metres —
+      // every live entity and the spawn cursor shift with the turkey.
+      const delta = option.skip * PX_PER_METRE;
+      state.worldX += delta;
+      state.distance = state.worldX / PX_PER_METRE;
+      state.nextSpawnX += delta;
+      for (const pool of [state.obstacles, state.pickups, state.knives]) {
+        for (const item of pool) if (item.active) item.x += delta;
+      }
+      burst(TURKEY.x + 30, 540, 18, '#d9b380', 240, 5, 300, 0.6);
+    }
+    if (!hesitated) {
+      state.farmer.meter = Math.min(1, Math.max(0, state.farmer.meter + option.meter));
+      if (option.bonus === 'corn') {
+        for (let i = 0; i < 3; i += 1) placePickup('corn', state.worldX + FIELD.width + 120 + i * 56, 6);
+      } else if (option.bonus === 'golden') {
+        placePickup('golden', state.worldX + FIELD.width + 160, 6);
+      } else if (option.bonus === 'heart') {
+        state.hearts = Math.min(START_HEARTS, state.hearts + 1);
+      }
+    }
+    if (option.effect === 'wet') state.wetT = FORK_EFFECTS.wetSeconds;
+    if (option.effect === 'pantry') state.pantryT = FORK_EFFECTS.pantrySeconds;
+    return events;
   }
 
   function hitTurkey(events) {
@@ -145,6 +234,7 @@ export function createWorld(nextRandom) {
     state.farmer.meter = Math.min(1, state.farmer.meter + 0.16);
     burst(TURKEY.x, 560 - t.alt, 14, '#f3e2c2', 210, 5, 500, 0.7);
     burst(TURKEY.x, 560 - t.alt, 8, '#c33d21', 150, 4, 400, 0.6);
+    barkFrom(BARKS.hit);
     events |= EV_HIT;
     if (state.hearts <= 0) {
       state.over = 'caught';
@@ -166,6 +256,28 @@ export function createWorld(nextRandom) {
     if (state.over) {
       state.farmer.runPhase += dt * 3;
       return events;
+    }
+    state.barkT = Math.max(0, state.barkT - dt);
+
+    // An open fork freezes the run where it stands: the world waits, the choice
+    // clock runs, and a turkey that will not choose gets the safe road plain.
+    if (state.choice) {
+      state.choice.t -= dt;
+      state.farmer.runPhase += dt * 2;
+      if (state.choice.t <= 0) events |= choose('right', true);
+      return events;
+    }
+    state.wetT = Math.max(0, state.wetT - dt);
+    state.pantryT = Math.max(0, state.pantryT - dt);
+
+    // The dinner clock: out of time means the guests are seated, and Hollis
+    // with an audience fills his meter faster for the rest of the run.
+    if (state.dinnerT > 0) {
+      state.dinnerT = Math.max(0, state.dinnerT - dt);
+      if (state.dinnerT === 0 && !state.guestsArrived) {
+        state.guestsArrived = true;
+        barkFrom(BARKS.guests);
+      }
     }
 
     // --- the turkey's own motion -------------------------------------------
@@ -208,6 +320,8 @@ export function createWorld(nextRandom) {
     if (t.stumbleT > 0) speedMul = RUN.stumbleMultiplier;
     else if (t.inMud && t.grounded) speedMul = RUN.mudMultiplier;
     if (t.goldenT > 0) speedMul *= RUN.burstMultiplier;
+    if (state.wetT > 0) speedMul *= FORK_EFFECTS.wetMultiplier; // soaked feathers drag
+    if (state.hearts === 1) speedMul *= 1.05; // one heart left: pure adrenaline
     state.speed = baseSpeed * speedMul;
     state.worldX += state.speed * dt;
     state.distance = state.worldX / PX_PER_METRE;
@@ -218,9 +332,19 @@ export function createWorld(nextRandom) {
       state.stageIndex = newStage;
       state.bannerT = 2.4;
       state.bannerText = STAGES[newStage].name;
+      bark(BARKS.stage[newStage - 1] || BARKS.stage[0]);
       events |= EV_STAGE;
     }
     state.bannerT = Math.max(0, state.bannerT - dt);
+
+    // A fork ahead: the run stops, the cards come up, and both prices are printed.
+    const nextFork = FORKS[state.nextFork];
+    if (nextFork && state.distance >= nextFork.at) {
+      state.choice = { fork: nextFork, t: CHOICE_SECONDS };
+      barkFrom(BARKS.fork);
+      events |= EV_FORK;
+      return events;
+    }
 
     // --- spawning -------------------------------------------------------------
     while (state.nextSpawnX < state.worldX + FIELD.width + 420) spawnObstacle();
@@ -267,6 +391,8 @@ export function createWorld(nextRandom) {
       slowed: t.inMud || t.stumbleT > 0,
       bursting: t.goldenT > 0,
       outrunning: speedMul >= 1 && t.grounded,
+      knifeHaste: state.pantryT > 0,
+      guests: state.guestsArrived,
       turkeyX: TURKEY.x,
     }, dt, state.stageIndex, nextRandom);
     if (farmerEvents & EVENT_KNIFE) {
@@ -282,6 +408,7 @@ export function createWorld(nextRandom) {
     }
     if (farmerEvents & EVENT_SPOTTED) {
       state.farmer.spottedFlash = 1.1;
+      if (state.barkT <= 0) barkFrom(BARKS.spotted);
       events |= EV_SPOTTED;
     }
     if (state.farmer.meter >= 1) {
@@ -334,10 +461,18 @@ export function createWorld(nextRandom) {
       if (Math.abs(screenX - TURKEY.x) < 40 && Math.abs((t.alt + 26) - (p.alt + 26)) < 52) {
         p.active = false;
         const panX = screenX;
-        if (p.golden) {
+        if (p.kind === 'pie') {
+          // Dessert, mid-escape: a heart back, and Hollis's outrage in the strip.
+          state.pies += 1;
+          state.hearts = Math.min(START_HEARTS, state.hearts + 1);
+          events |= EV_PIE;
+          bark('That pie was for the Hendersons!');
+          burst(TURKEY.x, 556 - p.alt, 12, '#e8a33d', 130, 4.5, 220, 0.6);
+        } else if (p.golden) {
           t.goldenT = RUN.goldenSeconds;
           state.goldenCorn += 1;
           state.corn += 1;
+          if (state.barkT <= 0) barkFrom(BARKS.golden);
           events |= EV_GOLDEN;
           burst(TURKEY.x, 560 - t.alt, 16, '#ffcf3f', 170, 4.5, 60, 0.7);
         } else {
@@ -348,11 +483,15 @@ export function createWorld(nextRandom) {
         }
       }
     }
-    state.score = Math.floor(state.distance) + state.corn * SCORE.corn + state.goldenCorn * (SCORE.golden - SCORE.corn);
+    state.score = Math.floor(state.distance) + state.corn * SCORE.corn
+      + state.goldenCorn * (SCORE.golden - SCORE.corn) + state.pies * SCORE.pie;
 
     // --- the gate ----------------------------------------------------------------------
     if (state.distance >= GOAL_METRES) {
       state.over = 'escaped';
+      // Beating the dinner clock pays: every second left is points in the bank.
+      state.timeBonus = Math.ceil(state.dinnerT) * DINNER.escapeBonusPerSecond;
+      state.score += state.timeBonus;
       events |= EV_OVER;
     }
     return events;
@@ -371,5 +510,5 @@ export function createWorld(nextRandom) {
   }
 
   reset();
-  return { state, reset, step, burst };
+  return { state, reset, step, burst, choose };
 }

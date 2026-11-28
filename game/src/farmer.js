@@ -46,6 +46,7 @@ export function stepFarmer(farmer, view, dt, stageIndex, nextRandom) {
   } else {
     farmer.searching = false;
     let fill = fillRate;
+    if (view.guests) fill += 0.028; // dinner guests are seated: an audience hurries him
     if (view.slowed) fill += STUMBLE_FILL;
     if (view.bursting) fill = -0.16;
     else if (view.outrunning) fill -= 0.022;
@@ -64,11 +65,13 @@ export function stepFarmer(farmer, view, dt, stageIndex, nextRandom) {
   farmer.runPhase += dt * (farmer.searching ? 2 : 11 + farmer.meter * 5);
   farmer.spottedFlash = Math.max(0, farmer.spottedFlash - dt);
 
-  // Knives: thrown only with a clear view and a chase worth throwing in.
+  // Knives: thrown only with a clear view and a chase worth throwing in. A turkey
+  // that came through his pantry doubles the rate — that was the price on the card.
   if (!view.hidden && farmer.meter > 0.3) {
     farmer.knifeTimer -= dt;
     if (farmer.knifeTimer <= 0) {
-      farmer.knifeTimer = range(nextRandom, FARMER.knifeEveryMin, FARMER.knifeEveryMax) - stageIndex * 0.35;
+      const interval = range(nextRandom, FARMER.knifeEveryMin, FARMER.knifeEveryMax) - stageIndex * 0.35;
+      farmer.knifeTimer = view.knifeHaste ? interval / 2 : interval;
       events |= EVENT_KNIFE;
     }
   }

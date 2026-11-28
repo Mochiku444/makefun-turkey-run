@@ -40,25 +40,28 @@ export function drawTurkey(ctx, x, y, pose) {
   ctx.moveTo(x + 10, bodyY + 16);
   ctx.lineTo(x + 10 - legSwing, y - duck * 10);
   ctx.stroke();
-  // Tail fan: five feathers fanned behind, in autumn bands.
-  const fan = ['#b8641f', '#d98e4a', '#8a4b1d', '#c33d21', '#e8a33d'];
-  for (let i = 0; i < 5; i += 1) {
+  // Tail fan: fanned behind, in the skin's colour band. The fan is the health
+  // bar Hollis reads: every lost heart is a feather he has already plucked.
+  const skin = pose.skin || null;
+  const fan = skin ? skin.fan : ['#b8641f', '#d98e4a', '#8a4b1d', '#c33d21', '#e8a33d'];
+  const feathers = pose.feathers === undefined ? 5 : pose.feathers;
+  for (let i = 0; i < feathers; i += 1) {
     const angle = -0.5 - i * 0.26 + duck * 0.2;
     ctx.save();
     ctx.translate(x - 26, bodyY - 2);
     ctx.rotate(angle);
-    ctx.fillStyle = fan[i];
+    ctx.fillStyle = fan[i % fan.length];
     ctx.beginPath();
     ctx.ellipse(-16, 0, 20, 7.5, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
   // Body.
-  ctx.fillStyle = '#a5672a';
+  ctx.fillStyle = skin ? skin.body : '#a5672a';
   ctx.beginPath();
   ctx.ellipse(x, bodyY, 34, 24, -0.08, 0, Math.PI * 2);
   ctx.fill();
-  ctx.fillStyle = '#bf7f36';
+  ctx.fillStyle = skin ? skin.bodyLight : '#bf7f36';
   ctx.beginPath();
   ctx.ellipse(x + 4, bodyY + 4, 27, 18, -0.08, 0, Math.PI * 2);
   ctx.fill();
@@ -66,7 +69,7 @@ export function drawTurkey(ctx, x, y, pose) {
   ctx.save();
   ctx.translate(x - 2, bodyY - 2);
   ctx.rotate(pose.airborne ? Math.sin(pose.runPhase * 2.2) * 0.5 - 0.3 : 0.15);
-  ctx.fillStyle = '#8a4b1d';
+  ctx.fillStyle = skin ? skin.wing : '#8a4b1d';
   ctx.beginPath();
   ctx.ellipse(-4, 6, 17, 10, 0.5, 0, Math.PI * 2);
   ctx.fill();
@@ -74,7 +77,7 @@ export function drawTurkey(ctx, x, y, pose) {
   // Neck and head, stretched up when running, low when ducking.
   const headX = x + 34;
   const headY = bodyY - 22 + duck * 14;
-  ctx.strokeStyle = '#a5672a';
+  ctx.strokeStyle = skin ? skin.neck : '#a5672a';
   ctx.lineWidth = 11;
   ctx.beginPath();
   ctx.moveTo(x + 22, bodyY - 8);
@@ -512,6 +515,81 @@ export function drawHeart(ctx, x, y, size, filled) {
     ctx.lineWidth = 2.4;
     ctx.stroke();
   }
+  ctx.restore();
+}
+
+/** A pumpkin-patch roadblock: ribbed, stemmed, and grinning about it. */
+export function drawPumpkin(ctx, x, y, w, h) {
+  const cx = x + w / 2;
+  const cy = y - h / 2;
+  ctx.fillStyle = '#5d8a3c';
+  ctx.fillRect(cx - 3, y - h - 7, 6, 9);
+  ctx.fillStyle = '#e8862e';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, w / 2, h / 2, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(146,79,18,0.65)';
+  ctx.lineWidth = 2.5;
+  for (const f of [-0.55, 0, 0.55]) {
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, (w / 2) * Math.abs(f || 0.18), h / 2, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  // The carved grin: two triangle eyes and a jagged mouth, faintly lit.
+  ctx.fillStyle = '#ffd23f';
+  ctx.beginPath();
+  ctx.moveTo(cx - 16, cy - 8);
+  ctx.lineTo(cx - 7, cy - 8);
+  ctx.lineTo(cx - 11.5, cy - 1);
+  ctx.closePath();
+  ctx.moveTo(cx + 7, cy - 8);
+  ctx.lineTo(cx + 16, cy - 8);
+  ctx.lineTo(cx + 11.5, cy - 1);
+  ctx.closePath();
+  ctx.fill();
+  ctx.beginPath();
+  ctx.moveTo(cx - 15, cy + 7);
+  for (let i = 0; i < 5; i += 1) {
+    ctx.lineTo(cx - 15 + (i + 0.5) * 6, cy + 7 + (i % 2 === 0 ? 4 : -1));
+  }
+  ctx.lineTo(cx + 15, cy + 11);
+  ctx.lineTo(cx - 15, cy + 11);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/** A slice of pumpkin pie on a plate, bobbing like the corn: dessert, weaponised. */
+export function drawPie(ctx, x, y, time) {
+  const bobY = y - 40 + Math.sin(time * 3 + x * 0.02) * 5;
+  ctx.save();
+  ctx.translate(x, bobY);
+  ctx.fillStyle = 'rgba(232,163,61,0.30)';
+  ctx.beginPath();
+  ctx.arc(0, 0, 25 + Math.sin(time * 6) * 3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#e8e4da';
+  ctx.beginPath();
+  ctx.ellipse(0, 8, 24, 8, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // The slice: a wedge of spiced orange under a crust edge.
+  ctx.fillStyle = '#d97c26';
+  ctx.beginPath();
+  ctx.moveTo(-17, 4);
+  ctx.lineTo(15, -6);
+  ctx.lineTo(17, 4);
+  ctx.closePath();
+  ctx.fill();
+  ctx.strokeStyle = '#b8641f';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(15, -6);
+  ctx.lineTo(17, 4);
+  ctx.stroke();
+  // A proud dollop of cream.
+  ctx.fillStyle = PALETTE.cream;
+  ctx.beginPath();
+  ctx.arc(2, -2, 5.5, 0, Math.PI * 2);
+  ctx.fill();
   ctx.restore();
 }
 

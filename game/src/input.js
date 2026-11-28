@@ -7,6 +7,11 @@ export const ACTION_CONFIRM = 2;
 export const ACTION_PAUSE = 4;
 export const ACTION_QUALITY = 8;
 export const ACTION_MUTE = 16;
+/** Fork answers and title-screen skin cycling: a side, not a held state. */
+export const ACTION_LEFT = 32;
+export const ACTION_RIGHT = 64;
+/** Open or close the Season Ledger. */
+export const ACTION_LEDGER = 128;
 
 /** Keys that jump; also the confirm key on the title and end screens. */
 const JUMP_KEYS = new Set(['Space', 'KeyW', 'ArrowUp']);
@@ -21,6 +26,8 @@ export function createInput(canvas, buttons) {
   const state = { duckHeld: false, pressed: 0 };
   const duckKeysDown = new Set();
   let touchDuck = false;
+  /** Where the last canvas press landed, as a 0..1 fraction of the width (-1: none). */
+  let pointerFraction = -1;
 
   function refreshDuck() {
     state.duckHeld = touchDuck || duckKeysDown.size > 0;
@@ -44,6 +51,14 @@ export function createInput(canvas, buttons) {
       state.pressed |= ACTION_QUALITY;
     } else if (event.code === 'KeyM') {
       state.pressed |= ACTION_MUTE;
+    } else if (event.code === 'ArrowLeft' || event.code === 'KeyA' || event.code === 'Digit1') {
+      state.pressed |= ACTION_LEFT;
+      event.preventDefault();
+    } else if (event.code === 'ArrowRight' || event.code === 'KeyD' || event.code === 'Digit2') {
+      state.pressed |= ACTION_RIGHT;
+      event.preventDefault();
+    } else if (event.code === 'KeyL') {
+      state.pressed |= ACTION_LEDGER;
     }
   });
   window.addEventListener('keyup', (event) => {
@@ -60,6 +75,8 @@ export function createInput(canvas, buttons) {
 
   canvas.addEventListener('pointerdown', (event) => {
     event.preventDefault();
+    const rect = canvas.getBoundingClientRect();
+    pointerFraction = rect.width > 0 ? (event.clientX - rect.left) / rect.width : -1;
     state.pressed |= ACTION_JUMP | ACTION_CONFIRM;
   });
 
@@ -88,6 +105,12 @@ export function createInput(canvas, buttons) {
       const actions = state.pressed;
       state.pressed = 0;
       return actions;
+    },
+    /** The last canvas press's horizontal fraction (0..1), or -1; clears it. */
+    takePointerFraction() {
+      const fraction = pointerFraction;
+      pointerFraction = -1;
+      return fraction;
     },
   };
 }

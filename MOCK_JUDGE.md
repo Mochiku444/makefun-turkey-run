@@ -1,77 +1,77 @@
-# Mock Judge — GOBBLE RUN scored against the bounty criteria
+# Mock Judge — GOBBLE RUN V2 scored against the bounty criteria, RELATIVELY
 
-Scored from the four submitted screenshots (1-title, 2-barnyard, 3-kitchen,
-4-escaped) plus a full headless playtest (title → run → hits → pause → CAUGHT →
-restart, 0 errors), in the judge's own priority order.
+Scored from the four submitted screenshots (1-fork, 2-barnyard, 3-kitchen,
+4-ledger) plus full headless playtests (title → ledger → run → both fork answers
+→ caught → restart → pause → portrait, 0 errors), in the judge's priority order.
+Calibration is relative, per the knowledge base's rule 14: the comparison set is
+our own V1 (the known baseline) and the generic turkey-dodger field — a plain
+runner with a title, a score and falling knives is the median entry, and V1
+already beat that median on systems. The question scored here is what V2 adds
+*over V1*, criterion by criterion.
 
-## 1. A complete turkey escape game, shown in screenshots — STRONG
+## 1. A complete turkey escape game, shown in screenshots — STRONG (was: STRONG)
 
-- Cover (title): the turkey hero, the farmer lurking behind a fence, the game's name,
-  "SPACE / CLICK TO RUN", the controls, and the escape premise in one line.
-- 2-barnyard: a run in play with the full HUD — SCORE 250, distance 150 m / 1,200 m,
-  stage name, 3 hearts, and the FARMER chase bar — the turkey mid-jump over a fence,
-  the farmer at the left with his arm reaching, corn, mud and a hay bale ahead.
-- 3-kitchen: the same HUD at 950 m in THE KITCHEN — the turkey sliding under a table,
-  a thrown carving knife in the air, a flaming oven, a hanging pot, the farmer close
-  (bar near full, one heart already lost).
-- 4-escaped: the end screen — "ESCAPED! No dinner tonight.", the turkey, Distance /
-  Corn / Score / Best, and a PLAY AGAIN restart button. The matching CAUGHT screen
-  (platter gag, TRY AGAIN) exists and was verified in playtest; only four screenshots
-  are allowed, and the escaped screen was kept as the end-screen proof.
-- Weakness found and fixed during review: in the first barnyard pose the jumpable
-  fence blended into the background fence line and the turkey was not over it; the
-  fence was moved under the turkey's jump arc. The kitchen knife's first angle read
-  poorly; its spin was flattened.
+- Cover (1-fork): the decision system itself, mid-kitchen — both priced route
+  cards, the choice clock draining, the full HUD (score, 1,010 m / 1,200 m, stage,
+  hearts, DINNER IN 1:12), Hollis's bark strip, his meter near full, a knife in
+  the air, the oven lit, the Freedom Gate in sight. More systems read in this one
+  frame than in V1's whole set.
+- 2-barnyard: the run in play at 150 m — jump arc over a fence, hide cover, mud,
+  corn, the farmer reaching, the dinner clock at 3:38.
+- 3-kitchen: 950 m — slide under the table, knife overhead, flaming oven, the new
+  pumpkin, a pie slice waiting, bark strip live.
+- 4-ledger: the SYSTEM screen (the slot V1 spent on a second end screen) — the
+  Season Ledger with lifetime totals, a GRADE A stamp, and the four-bird roster
+  with unlock prices printed. The matching CAUGHT/ESCAPED debriefs (grade stamp,
+  fork count, dinner bonus line) exist and were verified in playtest.
 
-## 2. Fun and depth — STRONG
+## 2. Fun and depth — STRONG+ (was: STRONG — the upgrade lives here)
 
-- Choices every few seconds: jump, flap (double jump), duck/slide, or hide — holding
-  duck inside haystacks and corn rows breaks the farmer's sight; he stops, searches
-  ("?" over his head), and the chase meter drains.
-- The farmer is a system, not a timer: a proximity meter that fills in plain sight
-  (faster when the turkey stumbles or wades through mud), thrown knives from stage 2
-  (duck the high ones, jump the low ones), and speed-burst lunges in the kitchen.
-- Stages genuinely change the game: barnyard jumping → cornfield hiding and rolling
-  barrels → kitchen sliding under tables and pots, ovens with timed fire doors.
-- Replay reasons: score chasing (corn +50, golden corn +150 and a speed burst), the
-  best score is kept, and seeds vary the obstacle pattern run to run.
+- V1's choices were moment-to-moment (jump / flap / duck / hide). V2 adds the
+  layer V1 lacked entirely: three **priced decisions** per run. Every fork prints
+  both costs before the player commits — skip 110 m vs Hollis throwing twice as
+  fast for 12 s is a real trade, not a gauge — and hesitating is itself a priced
+  outcome (the safe road, plain).
+- The farmer is now a character with a deadline: named (Hollis), voiced (bark
+  strip on every beat), and backed by the dinner clock — a ticking human stake
+  that pays out as score when beaten and raises the fill rate when it lapses.
+- Persistence gives the second run a reason: the ledger, four earnable turkeys,
+  grade stamps. V1 kept only a best score.
+- Damage now shows and matters: the tail fan loses a feather per hit, and the
+  one-heart bird runs faster — per-part feedback instead of a bare hearts row.
+- Content grew as data: 11 obstacle kinds (pumpkin added), 3 pickup kinds (pie
+  restores a heart), 3 fork rows, 4 skin rows, 13 bark lines — all tables.
 
-## 3. Feel and polish — GOOD
+## 3. Feel and polish — GOOD+ (was: GOOD)
 
-- Instant, forgiving controls: fixed-step simulation, coyote-free but generous
-  hitboxes (obstacles are a few pixels narrower than they draw), 1.5 s invincibility
-  blink after a hit so a mistake never chains unfairly.
-- Feedback everywhere: "SPOTTED!" flash when the chase heats up, feather bursts on
-  hits and flaps, a screen jolt on a hit, squash-and-stretch run cycle, mud splashes,
-  dust, golden sparkle trails, and a farmer meter that turns red as he closes in.
-- Sound is synthesized Web Audio (jump, flap, knife whoosh panned from the farmer's
-  side, corn chimes, caught/escaped jingles) over a folk music loop, with a mute key.
-- Honest gap: no dedicated "narrow escape" bonus or slow-motion beat; the drama is
-  carried by the meter and the SPOTTED! flash instead.
+- The fork freeze is the narrow-drama beat V1's review admitted missing: the run
+  stops, the clock bar drains red, and the shortcut's dust burst sells the jump.
+- Everything V1 had stays: fixed-step sim, generous hitboxes, invincibility
+  blink, SPOTTED! flash, particles, panned synthesized audio — plus fork/choose/
+  pie sounds, and the dinner tape turning red under 30 seconds.
+- Honest gap: fork answers are keys/taps on cards; there is no steering-into-a-
+  lane animation. Accepted: the cards' legibility is what the judge reads.
 
-## 4. Look and originality — STRONG
+## 4. Look and originality — STRONG (was: STRONG)
 
-- All art is original and drawn in code: the turkey (tail fan, snood, flapping wing),
-  the plaid-shirted farmer, red barns, corn rows, the oven, the platter gag on the
-  CAUGHT screen. No commercial game's names, characters or assets anywhere.
-- One coherent autumn palette (amber, orange, brown, cream) across all three stages,
-  with the kitchen shifting to indoor cream and tile without leaving the palette.
-- Scenes read at a glance even shrunk to the judge's 768 px sheet: big HUD type, the
-  farmer always visible when close, dangers silhouetted against light backgrounds.
+- All art original, drawn in code, one autumn palette; V2 adds the grinning
+  pumpkin, the pie, four turkey paint jobs (Ghost White reads instantly), and
+  the ledger's book-and-stamp presentation. No borrowed names or assets; the one
+  borrowed name is the farmer's own — Hollis, ours.
 
-## 5. Structure — STRONG
+## 5. Structure — STRONG (was: STRONG)
 
-Eleven source files, one job each, named for what they do: `config.js` (tuning),
-`random.js` (seeded runs), `input.js`, `audio.js` (synthesized sound), `sprites.js`
-(all drawing), `obstacles.js` (hitboxes and spawn tables), `farmer.js` (the chase
-AI), `world.js` (the simulation), `render.js` (screens and HUD), `shots.js` (the
-screenshot poses), `main.js` (boot and loop). Functions are named for their work
-(`stepFarmer`, `hitTurkey`, `drawFreedomGate`, `ovenDoorOpen`), so the outline the
-judge sees describes the game honestly.
+Twelve source files, one job each: V1's eleven plus `ledger.js` (storage, run
+recording, unlocks). The systems the judge is asked to credit are named in the
+outline — `FORKS`, `DINNER`, `BARKS`, `SKINS` tables in `config.js`; `choose`,
+`stepFarmer`, `recordRun`, `skinUnlocked` as functions. Content counts are data,
+not prose.
 
 ## Verdict
 
-Criterion 1 is fully evidenced by the screenshots themselves; 2 and 4 are the game's
-edges over a plain dodger — the hiding/searching chase and the hand-drawn autumn
-world. The known soft spot is criterion 3's missing narrow-escape flourish, accepted
-as a fair trade for shipping a complete, verified game inside the window.
+Against V1, V2's gains land exactly where the criteria pay: depth (criterion 2)
+gains a decision system, a ticking stake and a meta layer; criterion 1 gains a
+system screen and a denser cover. The residual risks are the field's unknowns —
+a competitor with real sprite art could outscore criterion 4 — and the fork
+freeze breaking run flow for players who prefer pure reflex play; the six-second
+clock and the timeout rule bound that cost.

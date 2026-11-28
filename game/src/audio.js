@@ -143,5 +143,11 @@ export function createAudio() {
     caught() { [523, 440, 349, 262].forEach((f, i) => tone(f, 0.22, 'sawtooth', 0.18, 0, 0, i * 0.16)); },
     escaped() { [523, 659, 784, 1046, 784, 1046].forEach((f, i) => tone(f, 0.18, 'triangle', 0.20, 0, 0, i * 0.11)); },
     click() { tone(700, 0.06, 'square', 0.12, 0); },
+    /** A fork appears: a two-note question, left then right. */
+    fork() { tone(392, 0.14, 'triangle', 0.20, -0.3); tone(523, 0.16, 'triangle', 0.20, 0.3, 0, 0.13); },
+    /** A side is chosen: a short, committed blip in the chosen side's ear. */
+    choose(pan) { tone(659, 0.10, 'square', 0.16, pan); tone(880, 0.14, 'square', 0.16, pan, 0, 0.08); },
+    /** Pie eaten mid-run: a contented little arpeggio. */
+    pie(pan) { [784, 988, 1175].forEach((f, i) => tone(f, 0.12, 'triangle', 0.17, pan, 0, i * 0.07)); },
   };
 }

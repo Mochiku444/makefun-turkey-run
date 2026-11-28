@@ -14,6 +14,7 @@ export const KIND_BARREL = 'barrel';
 export const KIND_OVEN = 'oven';
 export const KIND_TABLE = 'table';
 export const KIND_POT = 'pot';
+export const KIND_PUMPKIN = 'pumpkin';
 
 /**
  * Hitboxes, in field pixels, from the ground up. `duckGap` kinds (table, pot) only
@@ -31,16 +32,18 @@ export const OBSTACLES = {
   [KIND_OVEN]: { w: 112, h: 122 },
   [KIND_TABLE]: { w: 182, h: 86, duckGap: 58 },
   [KIND_POT]: { w: 58, h: 104, duckGap: 40 },
+  [KIND_PUMPKIN]: { w: 66, h: 48 },
 };
 
 /** Spawn tables per stage: [kind, weight] pairs — later stages lean on their own set. */
 const STAGE_SPAWNS = [
   // The barnyard: fences and hay to jump, mud to avoid, haystacks to hide in.
   [[KIND_FENCE, 5], [KIND_HAY_BALE, 3], [KIND_MUD, 2], [KIND_HAYSTACK, 2]],
-  // The cornfield: corn rows to hide in, scarecrows, barrels rolling at the turkey.
-  [[KIND_CORN_ROW, 4], [KIND_SCARECROW, 3], [KIND_BARREL, 3], [KIND_FENCE, 1], [KIND_MUD, 1]],
+  // The cornfield: corn rows to hide in, scarecrows, barrels rolling at the turkey,
+  // and the pumpkin patch — squat orange roadblocks with a face carved in.
+  [[KIND_CORN_ROW, 4], [KIND_SCARECROW, 3], [KIND_BARREL, 3], [KIND_PUMPKIN, 2], [KIND_FENCE, 1], [KIND_MUD, 1]],
   // The kitchen: ovens, tables to slide under, hanging pots, and still some corn cover.
-  [[KIND_OVEN, 4], [KIND_TABLE, 3], [KIND_POT, 3], [KIND_CORN_ROW, 1], [KIND_HAY_BALE, 1]],
+  [[KIND_OVEN, 4], [KIND_TABLE, 3], [KIND_POT, 3], [KIND_PUMPKIN, 1], [KIND_CORN_ROW, 1], [KIND_HAY_BALE, 1]],
 ];
 
 /** Gap in world pixels before the next spawn, shrinking a little as stages advance. */
@@ -62,8 +65,13 @@ export function chooseKind(nextRandom, stageIndex) {
   return table[0][0];
 }
 
-/** Whether a corn pickup (or rarely a golden one) appears in the gap after a spawn. */
-export function choosePickup(nextRandom) {
+/**
+ * Whether a pickup appears in the gap after a spawn: usually corn, rarely a
+ * golden cob, and in the kitchen only, rarer still, a slice of pumpkin pie —
+ * eating dessert mid-escape restores a heart, which Hollis considers cheating.
+ */
+export function choosePickup(nextRandom, stageIndex) {
+  if (stageIndex >= 2 && chance(nextRandom, 0.045)) return 'pie';
   if (chance(nextRandom, 0.07)) return 'golden';
   if (chance(nextRandom, 0.5)) return 'corn';
   return null;
